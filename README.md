@@ -26,7 +26,13 @@ model fails, the site says so honestly.
 - `static/daisy.jpg` — Daisy's avatar (copied from
   `~/workspace/own-bot/muse-pfp.jpg`, the red-haired avatar).
 - `requirements.txt` — fastapi, uvicorn, httpx, pydantic.
-- `render.yaml` — Render free-tier service definition.
+- `render.yaml` — Render free-tier service definition (Render
+  deploy was tried Dec 11, 2026 and blocked: HTTP 402 "Payment
+  information is required" even for the free plan, no service
+  created).
+- `vercel.json` — Vercel config: `app.py` runs as a serverless
+  function with `maxDuration` 60 (the Hobby-plan maximum).
+  Vercel auto-detects the FastAPI app in `app.py`.
 
 ## Models (exactly the bot's registry)
 
@@ -76,7 +82,13 @@ models — exactly like the Telegram bot. If a provider is down, the
 chat falls back to the next model in the chain instead of inventing
 an answer.
 
-## Deploy free on Render (not done yet)
+## Deploy free on Render (BLOCKED Dec 11, 2026)
+
+Tried Dec 11, 2026: creating even a free service returned
+HTTP 402 "Payment information is required to complete this
+request". No service was created. Render needs a card on file
+first, so it is not usable without one. The steps below are
+kept for reference only.
 
 1. Push this folder to a GitHub repo (e.g. `kaungai-site`) — it is
    self-contained: `omni.py` and `instructions.txt` are vendored in
@@ -98,10 +110,37 @@ an answer.
    connector). Free Render sleeps after inactivity, so the first
    chat after a pause can take ~30–60 seconds to wake up.
 
+## Deploy free on Vercel (Hobby plan)
+
+Repo: https://github.com/joshuabejamin8898-debug/kaungai-site
+
+1. In Vercel, create a project from that GitHub repo (Hobby
+   plan, no card needed). Vercel auto-detects the FastAPI app in
+   `app.py`; `vercel.json` sets `maxDuration` 60 for it.
+2. **Kaung must set the env var himself in the Vercel dashboard:**
+   Project → Settings → Environment Variables →
+   `NVIDIA_API_KEY` = his NVIDIA API key (starts `nvapi-`). He
+   creates it at build.nvidia.com (free tier) on his own phone
+   and pastes it into Vercel — never in chat, never in a file.
+   Vercel cannot see Muse's stored copy of the key. Redeploy
+   after adding it (or it applies to the next deployment).
+3. Honest limits on Vercel: only the NVIDIA-direct models work
+   (same 8 as Render). Gemini stays blocked, DuckDuckGo keyless
+   and DeepSeek do not work there (they need this machine's
+   OmniRoute / connector). Hobby functions time out after 60
+   seconds, so a very slow model reply can time out — the local
+   first call took ~23s, so normal replies fit, slow ones
+   (e.g. Ultra 550B on a cold start) may not. The chat streams
+   (SSE), which Vercel Functions support.
+
 ## Point kaungai.cv at it (not done yet — no DNS change made)
 
 In ola.cv, open the kaungai.cv domain → DNS settings:
 
+- If the site is on Vercel: add a **CNAME** record, host `@`,
+  value = the Vercel hostname (e.g.
+  `kaungai-site.vercel.app`), then in Vercel add the custom
+  domain `kaungai.cv` and follow its verification steps.
 - If the site is on Render: add a **CNAME** record, host `@`,
   value = the Render hostname (e.g.
   `kaungai-daisy-chat.onrender.com`), then in Render add the
@@ -116,7 +155,10 @@ is normal and not a problem.
 
 ## What is NOT done
 
-- No DNS change, no Render deploy, no GitHub push — those need
-  Kaung's go-ahead (and his NVIDIA key, entered by him in Render).
+- Repo is on GitHub (pushed Dec 11, 2026). Render deploy was
+  blocked by a 402 card requirement; Vercel deploy is the current
+  route. No DNS change, no custom domain added yet — those come
+  after the Vercel deploy works and Kaung has set his own
+  NVIDIA_API_KEY in Vercel himself.
 - Nothing in the Telegram bot, the shop, or the Outline VPN was
   touched.
