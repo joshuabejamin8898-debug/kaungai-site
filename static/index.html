@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kaung AI — Chat with Daisy</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#f7f7f8; --bg-hover:#ececf1; --border:#e5e5e5;
+  --text:#171717; --muted:#6b7280; --accent:#10a37f; --accent-dark:#0d8a6a;
+  --user-bg:#f0f4ff; --radius:14px; --maxw:760px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--accent-dark)}
+#app{display:flex;height:100dvh;overflow:hidden}
+/* Sidebar */
+#sidebar{width:260px;flex:0 0 260px;background:var(--bg-soft);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:8px;transition:margin-left .2s}
+#sidebar.hidden{margin-left:-260px}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px}
+.brand img{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--border)}
+.brand b{font-size:16px}
+.brand small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+#newChat{border:1px solid var(--border);background:#fff;border-radius:10px;padding:10px 12px;text-align:left;font-size:14px}
+#newChat:hover{background:var(--bg-hover)}
+#history{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#history .h{font-size:12px;color:var(--muted);padding:8px 8px 4px;text-transform:uppercase;letter-spacing:.04em}
+.hist-item{border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.hist-item:hover{background:var(--bg-hover)}
+.hist-item.active{background:#e8e8ea}
+.side-links{border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:2px}
+.side-links a{display:block;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--text);text-decoration:none}
+.side-links a:hover{background:var(--bg-hover)}
+.side-links small{color:var(--muted);font-size:12px;padding:0 10px 6px}
+/* Main */
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+#menuBtn{border:1px solid var(--border);background:#fff;border-radius:8px;width:36px;height:36px;font-size:18px;line-height:1}
+#modelBtn{border:1px solid var(--border);background:#fff;border-radius:10px;padding:8px 12px;font-size:14px;display:flex;align-items:center;gap:8px;max-width:100%}
+#modelBtn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#modelBtn .chev{color:var(--muted)}
+#modelMenu{position:absolute;top:56px;left:14px;z-index:20;width:min(420px,calc(100vw - 28px));max-height:70vh;overflow-y:auto;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;display:none}
+#modelMenu.open{display:block}
+.model-opt{display:block;width:100%;border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px}
+.model-opt:hover{background:var(--bg-soft)}
+.model-opt b{font-size:14px}
+.model-opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.model-opt .tag{font-size:11px;border:1px solid var(--border);border-radius:20px;padding:1px 7px;margin-left:6px;color:var(--muted)}
+.model-opt .tag.blocked{color:#b91c1c;border-color:#fecaca}
+.model-opt:disabled{opacity:.55;cursor:not-allowed}
+#chat{flex:1;overflow-y:auto;padding:24px 16px 12px}
+#chatInner{max-width:var(--maxw);margin:0 auto}
+.msg{display:flex;gap:12px;margin-bottom:22px}
+.msg .ava{flex:0 0 32px;width:32px;height:32px;border-radius:50%;overflow:hidden;border:1px solid var(--border)}
+.msg .ava img{width:100%;height:100%;object-fit:cover}
+.msg .ava.user{background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-weight:700;color:#374151}
+.msg .body{flex:1;min-width:0;line-height:1.65;font-size:15.5px}
+.msg .body p{margin:0 0 10px}
+.msg .body p:last-child{margin-bottom:0}
+.msg .body h1,.msg .body h2,.msg .body h3{margin:14px 0 8px;font-size:16px}
+.msg .body ul,.msg .body ol{margin:0 0 10px;padding-left:22px}
+.msg .body li{margin:3px 0}
+.msg .body code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:#f3f4f6;border-radius:6px;padding:1px 5px}
+.msg .body pre{background:#111827;color:#f9fafb;border-radius:10px;padding:12px;overflow-x:auto}
+.msg .body pre code{background:transparent;color:inherit;padding:0}
+.msg .body table{border-collapse:collapse;margin:8px 0;width:100%;font-size:14px}
+.msg .body th,.msg .body td{border:1px solid var(--border);padding:6px 8px;text-align:left}
+.msg .body th{background:var(--bg-soft)}
+.meta{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;align-items:center}
+.meta button{border:0;background:transparent;color:var(--muted);font-size:12px;padding:2px 4px}
+.meta button:hover{color:var(--text)}
+.typing{color:var(--muted)}
+/* Welcome */
+#welcome{text-align:center;padding:48px 16px 0}
+#welcome img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--border)}
+#welcome h1{font-size:26px;margin:16px 0 6px}
+#welcome p{color:var(--muted);margin:0 0 22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{border:1px solid var(--border);background:#fff;border-radius:20px;padding:8px 14px;font-size:14px}
+.chip:hover{background:var(--bg-soft)}
+/* Composer */
+#composerWrap{padding:10px 16px 16px}
+#composer{max-width:var(--maxw);margin:0 auto}
+#composerBox{border:1px solid #d1d5db;border-radius:24px;padding:8px 8px 8px 16px;display:flex;align-items:flex-end;gap:8px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+#composerBox:focus-within{border-color:var(--accent)}
+#input{flex:1;border:0;outline:0;resize:none;font-family:inherit;font-size:15.5px;line-height:1.5;max-height:180px;padding:8px 0;background:transparent}
+#sendBtn,#stopBtn{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:16px}
+#sendBtn:disabled{background:#d1d5db;cursor:not-allowed}
+#stopBtn{background:#fff;color:var(--text);border:1px solid var(--border);display:none}
+#status{max-width:var(--maxw);margin:6px auto 0;font-size:12px;color:var(--muted);text-align:center}
+#status.error{color:#b91c1c}
+@media (max-width:720px){
+  #sidebar{position:fixed;z-index:30;height:100dvh;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.hidden{margin-left:-280px}
+  #welcome h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand"><img src="/daisy.jpg" alt="Daisy"><div><b>Kaung AI</b><small>Chat with Daisy</small></div></div>
+    <button id="newChat">+ New chat</button>
+    <div id="history"><div class="h">Recent chats</div></div>
+    <div class="side-links">
+      <a href="https://t.me/clean_109" target="_blank" rel="noopener">Telegram — @clean_109</a>
+      <a href="https://joshuabejamin8898-debug.github.io/landing-page/" target="_blank" rel="noopener">Kaung's shop</a>
+      <a href="https://t.me/Thorfinxbot" target="_blank" rel="noopener">Daisy on Telegram — @Thorfinxbot</a>
+      <small>Same models as the Telegram bot. Gemini is blocked for now.</small>
+    </div>
+  </aside>
+
+  <div id="main">
+    <div id="topbar">
+      <button id="menuBtn" title="Menu">&#9776;</button>
+      <button id="modelBtn"><span id="modelLabel">Nemotron Lightning</span><span class="chev">▾</span></button>
+    </div>
+    <div id="modelMenu"></div>
+    <div id="chat"><div id="chatInner">
+      <div id="welcome">
+        <img src="/daisy.jpg" alt="Daisy">
+        <h1>Hello, I'm Daisy</h1>
+        <p>Kaung's AI helper — ask me anything, in English or Burmese.</p>
+        <div class="chips">
+          <button class="chip" data-q="Tell me a joke">Tell me a joke</button>
+          <button class="chip" data-q="What can you do?">What can you do?</button>
+          <button class="chip" data-q="Explain what a black hole is in simple words">Explain a black hole simply</button>
+          <button class="chip" data-q="Write a short poem about the night sky">Write a short poem</button>
+        </div>
+      </div>
+      <div id="messages"></div>
+    </div></div>
+    <div id="composerWrap"><div id="composer">
+      <div id="composerBox">
+        <textarea id="input" rows="1" placeholder="Message Daisy..."></textarea>
+        <button id="stopBtn" title="Stop">■</button>
+        <button id="sendBtn" title="Send">↑</button>
+      </div>
+      <div id="status">Daisy can make mistakes. Check important info.</div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let models = [], currentModel = localStorage.getItem('kaungai-model') || 'nemotron-lightning';
+let chats = JSON.parse(localStorage.getItem('kaungai-chats') || '[]');
+let currentChatId = null, streaming = false, aborter = null;
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function md(src){
+  // Minimal Markdown: code blocks, tables, lists, bold, italic, inline code, headings.
+  const blocks = [];
+  src = src.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => { blocks.push('<pre><code>' + esc(c.replace(/\n$/,'')) + '</code></pre>'); return '\u0000' + (blocks.length-1) + '\u0000'; });
+  const lines = src.split('\n'); let html = '', inUl = false, inOl = false, table = [];
+  function closeLists(){ if(inUl){html+='</ul>';inUl=false} if(inOl){html+='</ol>';inOl=false} }
+  function flushTable(){ if(!table.length) return; const rows = table.map(r => r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim())); table=[];
+    if(rows.length < 2) return;
+    html += '<table><thead><tr>' + rows[0].map(c=>'<th>'+inline(c)+'</th>').join('') + '</tr></thead><tbody>';
+    rows.slice(2).forEach(r => { html += '<tr>' + r.map(c=>'<td>'+inline(c)+'</td>').join('') + '</tr>'; });
+    html += '</tbody></table>'; }
+  function inline(t){ return esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>').replace(/`([^`]+)`/g,'<code>$1</code>'); }
+  for (const line of lines){
+    if (/^\s*\|.*\|\s*$/.test(line) && line.includes('|')) { if(/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue; table.push(line); continue; }
+    flushTable();
+    if (/^#{1,3}\s+/.test(line)){ closeLists(); html += '<h3>' + inline(line.replace(/^#{1,3}\s+/,'') ) + '</h3>'; continue; }
+    if (/^\s*[-*]\s+/.test(line)){ if(!inUl){closeLists();html+='<ul>';inUl=true} html += '<li>' + inline(line.replace(/^\s*[-*]\s+/,'')) + '</li>'; continue; }
+    if (/^\s*\d+\.\s+/.test(line)){ if(!inOl){closeLists();html+='<ol>';inOl=true} html += '<li>' + inline(line.replace(/^\s*\d+\.\s+/,'')) + '</li>'; continue; }
+    closeLists();
+    if (line.trim()) html += '<p>' + inline(line) + '</p>';
+  }
+  flushTable(); closeLists();
+  return html.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
+}
+
+function renderHistory(){
+  const box = $('#history'); box.querySelectorAll('.hist-item').forEach(e=>e.remove());
+  chats.slice().reverse().forEach(c => {
+    const b = document.createElement('button'); b.className = 'hist-item' + (c.id===currentChatId?' active':'');
+    b.textContent = c.title || 'New chat'; b.onclick = () => loadChat(c.id); box.appendChild(b);
+  });
+}
+function saveChats(){ localStorage.setItem('kaungai-chats', JSON.stringify(chats)); renderHistory(); }
+function currentChat(){ return chats.find(c=>c.id===currentChatId); }
+function newChat(){
+  const c = {id: Date.now().toString(), title:'New chat', model: currentModel, messages:[]};
+  chats.unshift(c); currentChatId = c.id; saveChats(); renderMessages();
+  $('#welcome').style.display='block'; $('#messages').innerHTML='';
+}
+function loadChat(id){
+  currentChatId = id; const c = currentChat(); if(!c) return;
+  if (c.model && models.some(m=>m.id===c.model && m.available)) setModel(c.model, false);
+  renderMessages(); renderHistory();
+}
+function renderMessages(){
+  const c = currentChat(); const box = $('#messages'); box.innerHTML='';
+  $('#welcome').style.display = (!c || !c.messages.length) ? 'block' : 'none';
+  if (!c) return;
+  c.messages.forEach(m => addMessageEl(m.role, m.content, m.model));
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+}
+function addMessageEl(role, content, model){
+  const wrap = document.createElement('div'); wrap.className = 'msg';
+  const ava = document.createElement('div'); ava.className = 'ava' + (role==='user'?' user':'');
+  ava.innerHTML = role==='user' ? 'K' : '<img src="/daisy.jpg" alt="Daisy">';
+  const body = document.createElement('div'); body.className = 'body';
+  body.innerHTML = md(content);
+  wrap.appendChild(ava); wrap.appendChild(body);
+  if (role==='assistant'){
+    const meta = document.createElement('div'); meta.className='meta';
+    if (model) { const s=document.createElement('span'); s.textContent = model; meta.appendChild(s); }
+    const cp = document.createElement('button'); cp.textContent='Copy'; cp.onclick=()=>{navigator.clipboard.writeText(content); cp.textContent='Copied'; setTimeout(()=>cp.textContent='Copy',1200);};
+    meta.appendChild(cp); body.appendChild(meta);
+  }
+  $('#messages').appendChild(wrap);
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+  return body;
+}
+function setModel(id, save=true){
+  const m = models.find(x=>x.id===id); if(!m || !m.available) return;
+  currentModel = id; localStorage.setItem('kaungai-model', id);
+  $('#modelLabel').textContent = m.label;
+  const c = currentChat(); if (c && save) { c.model = id; saveChats(); }
+  renderModelMenu();
+}
+function renderModelMenu(){
+  const menu = $('#modelMenu'); menu.innerHTML='';
+  models.forEach(m => {
+    const b = document.createElement('button'); b.className='model-opt'; b.disabled = !m.available;
+    b.innerHTML = '<b>' + esc(m.label) + (m.id===currentModel?' ✓':'') + '</b>' +
+      (m.available ? '' : '<span class="tag blocked">Blocked</span>') +
+      (m.vision ? '<span class="tag">Sees photos</span>' : '') +
+      '<small>' + esc(m.desc) + '</small>';
+    b.onclick = () => { setModel(m.id); menu.classList.remove('open'); };
+    menu.appendChild(b);
+  });
+}
+async function loadModels(){
+  try {
+    const r = await fetch('/api/models'); if(!r.ok) throw new Error('models failed');
+    const d = await r.json(); models = d.models || [];
+    if (!models.some(m=>m.id===currentModel && m.available)) currentModel = d.default || 'nemotron-lightning';
+    setModel(currentModel, false);
+  } catch(e){
+    $('#status').textContent = 'Backend not connected yet — the chat server is not running. No fake answers will be shown.';
+    $('#status').classList.add('error');
+  }
+}
+async function send(){
+  const text = $('#input').value.trim(); if(!text || streaming) return;
+  let c = currentChat(); if(!c){ newChat(); c = currentChat(); }
+  $('#welcome').style.display='none';
+  c.messages.push({role:'user', content:text});
+  if (c.messages.length===1) c.title = text.slice(0,42);
+  saveChats();
+  addMessageEl('user', text);
+  $('#input').value=''; $('#input').style.height='auto';
+  streaming = true; $('#sendBtn').disabled = true; $('#stopBtn').style.display='block';
+  const bodyEl = addMessageEl('assistant', '');
+  bodyEl.innerHTML = '<span class="typing">Thinking…</span>';
+  const statusEl = $('#status'); statusEl.classList.remove('error'); statusEl.textContent = 'Daisy is thinking…';
+  aborter = new AbortController();
+  let full = '', usedModel = currentModel, failed = false;
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model: currentModel, messages: c.messages}), signal: aborter.signal});
+    if (!r.ok) throw new Error('Backend returned ' + r.status);
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf='';
+    while (true){
+      const {done, value} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let idx; while ((idx = buf.indexOf('\n\n')) >= 0){
+        const chunk = buf.slice(0, idx); buf = buf.slice(idx+2);
+        const line = chunk.split('\n').find(l=>l.startsWith('data:')); if(!line) continue;
+        let ev; try { ev = JSON.parse(line.slice(5)); } catch(e){ continue; }
+        if (ev.type==='model') usedModel = ev.model;
+        else if (ev.type==='delta'){ full += ev.content; bodyEl.innerHTML = md(full); $('#chat').scrollTop = $('#chat').scrollHeight; }
+        else if (ev.type==='done'){ break; }
+        else if (ev.type==='error'){ throw new Error(ev.error); }
+      }
+    }
+  } catch(e){
+    failed = true;
+    if (e.name === 'AbortError'){ bodyEl.innerHTML = md(full || 'Stopped.'); }
+    else { bodyEl.innerHTML = '<p>Sorry — the AI could not answer that turn. ' + esc(e.message) + '</p>'; }
+    statusEl.textContent = 'That turn failed. Nothing was invented — try again or pick another model.';
+    statusEl.classList.add('error');
+  } finally {
+    streaming = false; $('#sendBtn').disabled = false; $('#stopBtn').style.display='none';
+    statusEl.textContent = failed ? statusEl.textContent : 'Daisy can make mistakes. Check important info.';
+    if (full) { c.messages.push({role:'assistant', content:full, model:usedModel}); saveChats(); renderMessages(); }
+    else renderMessages();
+  }
+}
+$('#sendBtn').onclick = send;
+$('#stopBtn').onclick = () => { if (aborter) aborter.abort(); };
+$('#newChat').onclick = newChat;
+$('#menuBtn').onclick = () => $('#sidebar').classList.toggle('hidden');
+$('#modelBtn').onclick = e => { e.stopPropagation(); $('#modelMenu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('#modelMenu') && !e.target.closest('#modelBtn')) $('#modelMenu').classList.remove('open'); });
+$('#input').addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
+$('#input').addEventListener('input', e => { e.target.style.height='auto'; e.target.style.height = Math.min(e.target.scrollHeight, 180) + 'px'; });
+document.querySelectorAll('.chip').forEach(ch => ch.onclick = () => { $('#input').value = ch.dataset.q; send(); });
+loadModels(); renderHistory();
+if (window.innerWidth <= 720) $('#sidebar').classList.add('hidden');
+</script>
+</body>
+</html>
